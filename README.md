@@ -36,18 +36,24 @@ held in memory; there is no database.
 | 14 | used Claude to Generate Data with even more issues |
 | 15 | Test cases were Generated and Suggested by Claude, on these factors: missing data/broken data, broken rules, metrics verification using small dataset, unknown request breakdown. 
 | 16 | Realised a little late that an actuall flight can return aslong as the same flight id dosent overlap with another flight with the same id(the one in the CSV that is seen later is dropped)|
+| 17 | Chose FCFS as default because it is simple to explain and change, though it can leave more flights unassigned |
+| 18 | I rejected Claude's seeded data generator and its plan to drop flights with missing data. I wrote the POST route definitions, the decisions and the assumptions |
 
 # Asumptions
 |Line|assumptions|
 |---|---|
 | 1 | A flight with missing size isnt dropped but considerd L|
 | 2 | If no Departure is given flight stays till 12:00|
-| 3 | overlap of 15 b/w flights is not considerd (happens in real life)|
+| 3 | Delays are not considered, so a late departure could eat into the 15 min gap (happens in real life)|
 | 4 | Flight is not rejected if departure is beyond 12:00 maybe |
 | 5 | for SFJ and EDF, it is assumeed the whole 6hr schedule is known before hand (and NON-preemptive)|
 | 6 | If a flight is not rejected even with missing data its priority is dropped|
 | 7 | only stand types given in the situation are used, also all are considerd active|
 
+## With one more day
+- Try an allocation method that can revisit earlier choices, to leave fewer flights unassigned.
+- Flag departures far beyond 12:00 as possible typos.
+- Save the FCFS/SJF/EDF comparison as a script.
 
 
 ## Setup
