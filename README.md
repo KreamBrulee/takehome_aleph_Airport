@@ -33,6 +33,8 @@ held in memory; there is no database.
 | 11 | The technical Documentation of this Readme(except this section) was also made with Claude but after testing implemented changes. 
 | 12 | issue in deciding which allocation is best, if multiple small flights could use the PLB it reduces the cost of a RemoteStand, but it mught cause starvation for the longer flights(in the real world aviation fuel is also expensive even though not mentioned here) |
 | 13 | Claude made the metrics script based on these decision,<br>PLB_rate: since the planner aims to reduce cost,<br>peak_demand: if max number of flights on the ground is low inefficiency comes from the algo,<br>stand_utilization: to show wrt time which stand type is used more,<br>assigned_rate: howmany flights were left unassigned |
+| 14 | used Claude to Generate Data with even more issues |
+
 
 ## Setup
 
@@ -70,7 +72,7 @@ With the server running, in a second terminal:
 ```bash
 curl http://127.0.0.1:8000/allocations
 curl -X POST http://127.0.0.1:8000/allocations/sjf
-curl -X POST http://127.0.0.1:8000/flights/data2
+curl -X POST http://127.0.0.1:8000/flights/sample
 ```
 
 ## Project layout
@@ -78,7 +80,8 @@ curl -X POST http://127.0.0.1:8000/flights/data2
 | Path | Contents |
 |---|---|
 | `data/stands.csv`, `data/flights.csv` | Default input data |
-| `data/flights_data2.csv` | A second flight dataset, loaded by name `data2` |
+| `data/flights_sample.csv` | Six rows for quick testing, loaded by name `sample` |
+| `data/flights_data2.csv` | The six rows plus a repeated ID, loaded by name `data2` |
 | `stand_allocation/config.py` | Settings: file paths, planning window, buffer, sizes, stand types, default ordering |
 | `stand_allocation/models.py` | Record types: `Stand`, `Flight`, `DataIssue`, `Allocation` |
 | `stand_allocation/loader.py` | Reads the CSV files and checks every row |
@@ -108,6 +111,23 @@ All times are UTC, written like `2027-01-15T06:05:00Z`. The planning window is
 | `arrival_time` | When the aircraft reaches the stand |
 | `departure_time` | When it leaves; may be empty if not yet known |
 
+### How the data was chosen
+
+**Stands:** the five from the assignment's example. Three have a bridge (one of
+each size) and two are remote (`L` and `M`). This is few enough to check by
+hand, and makes bridges scarce.
+
+**Flights:** `flights.csv` has 29 rows, of which 22 are accepted.
+
+- **Arrivals** run from 06:05 to 11:35, close enough together that up to six
+  aircraft are on the ground at once, one more than there are stands.
+- **Ground times** grow with size, as larger aircraft take longer to turn
+  around: `S` 40 to 45 minutes, `M` 70 to 85, `L` 100 to 145.
+- **Sizes** of accepted flights: 8 `S`, 9 `M`, 4 `L` and 1 not given.
+- **Problem rows** are mixed in by hand to exercise the data checks.
+
+These are invented figures, not real airport data.
+
 ## Data checks
 
 Every row is either accepted or dropped. Each issue records the file, the line
@@ -136,16 +156,31 @@ A missing column in the header stops loading with an error that names it.
 
 ### Result on the included data
 
-All 5 stands load. Of the 6 flights, 3 are accepted and 3 are dropped.
+All 5 stands load. Of the 29 rows in `flights.csv`, 22 are accepted and 7 are
+dropped.
 
 | Line | Flight | Result |
 |---|---|---|
-| 2 | (none) | Dropped: flight ID missing |
-| 3 | BQ891 | Kept: size missing, treated as `L` |
-| 4 | AX132 | Dropped: arrival time missing |
-| 5 | CZ411 | Kept: departure time missing |
-| 6 | DL902 | Dropped: arrival time missing |
-| 7 | EV318 | Accepted, no issues |
+| 7 | (none) | Dropped: flight ID missing |
+| 10 | DL902 | Dropped: size `XL` does not exist |
+| 12 | AX798 | Dropped: ID already used on line 2 |
+| 13 | LM517 | Fixed: size ` m ` changed to `M` |
+| 18 | CZ411 | Dropped: departure is not after arrival |
+| 21 | EV318 | Dropped: arrival time missing |
+| 22 | HK209 | Kept: size missing, treated as `L` |
+| 23 | NR415 | Dropped: departure time cannot be read |
+| 26 | PT600 | Kept: departure time missing |
+| 30 | MN802 | Dropped: arrives outside the window |
+
+With each ordering:
+
+| Ordering | Assigned | On PLB | Unassigned |
+|---|---|---|---|
+| `fcfs` | 18 of 22 | 12 | HM412, RV845, HK209, PT600 |
+| `sjf` | 17 of 22 | 12 | BQ891, NP664, TW193, HK209, PT600 |
+| `edf` | 18 of 22 | 12 | BQ891, NP664, HK209, PT600 |
+
+`sjf` and `edf` leave large, long-staying aircraft without a stand.
 
 ## How allocation works
 
