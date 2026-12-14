@@ -14,7 +14,7 @@ held in memory; there is no database.
 | Stand allocation | Done |
 | API | Done |
 | Metrics | Done |
-| Tests | Not written |
+| Tests | Done |
 
 # Decisions and work (Use of AI)
 
@@ -34,6 +34,7 @@ held in memory; there is no database.
 | 12 | issue in deciding which allocation is best, if multiple small flights could use the PLB it reduces the cost of a RemoteStand, but it mught cause starvation for the longer flights(in the real world aviation fuel is also expensive even though not mentioned here) |
 | 13 | Claude made the metrics script based on these decision,<br>PLB_rate: since the planner aims to reduce cost,<br>peak_demand: if max number of flights on the ground is low inefficiency comes from the algo,<br>stand_utilization: to show wrt time which stand type is used more,<br>assigned_rate: howmany flights were left unassigned |
 | 14 | used Claude to Generate Data with even more issues |
+| 15 | Test cases were Generated and Suggested by Claude, on thse factors: missing data/broken data, broken rules, metrics verification using small dataset, unknown request breakdown. 
 
 
 ## Setup
@@ -57,6 +58,12 @@ Check the flight data and print every issue found:
 
 ```bash
 python -c "from stand_allocation.loader import load_flights; print(*load_flights()[1], sep='\n')"
+```
+
+Run the tests:
+
+```bash
+pytest
 ```
 
 Start the API:
@@ -88,6 +95,7 @@ curl -X POST http://127.0.0.1:8000/flights/sample
 | `stand_allocation/allocator.py` | Gives each flight a stand, or a reason it has none |
 | `stand_allocation/metrics.py` | Computes the figures returned by `/metrics` |
 | `stand_allocation/api.py` | HTTP API (FastAPI) |
+| `tests/` | `pytest` tests; `pytest.ini` lets them find the code |
 
 ## Input files
 
@@ -265,3 +273,22 @@ fractions, so `0.333` means 33%.
 - `peak_demand` includes unassigned flights and ignores sizes, the gap and the
   remote-only rule. A peak below the number of stands therefore does not prove
   that every flight can be parked.
+
+## Tests
+
+The tests protect three promises: no hard rule is broken, no row is silently
+lost, and the figures are right.
+
+| File | What it checks | Why it matters |
+|---|---|---|
+| `test_loader.py` | Each kind of problem row is dropped, fixed or kept with a reason, and every row of `flights.csv` is accounted for | Planners must be able to see what happened to each row |
+| `test_allocator.py` | The 15-minute gap, stand sizes, no overlaps under all three orderings, incomplete flights going last and to remote stands, and the example above | These rules must never be broken |
+| `test_metrics.py` | All four metrics against a case worked out by hand | Planners act on these figures |
+| `test_api.py` | Unknown stands, datasets and orderings are refused with `404` or `400` | A bad request should get a clear error |
+
+Most tests make their own few rows. Two read `data/flights.csv`: the row count
+(22 accepted, 7 dropped) must be updated if that file changes, while the check
+for overlaps works on any data.
+
+The run shows one deprecation warning from the web framework about `httpx`; it
+does not affect the results.
