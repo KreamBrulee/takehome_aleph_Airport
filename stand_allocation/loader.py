@@ -48,23 +48,26 @@ def load_stands(path: Path = config.STANDS_FILE) -> tuple[list[Stand], list[Data
 
 def load_flights(path: Path = config.FLIGHTS_FILE) -> tuple[list[Flight], list[DataIssue]]:
     flights, issues = [], []
-    seen_ids: dict[str, int] = {}  # flight_id -> line it was first accepted on
+    visits: dict[str, list[tuple[int, Flight]]] = {}  # flight_id -> accepted (line, visit)
 
     for line, row in _read_rows(path, FLIGHT_COLUMNS):
         values, fixes = _clean(row, FLIGHT_COLUMNS)
         flight_id = values["flight_id"]
-        problems = _flight_problems(row, values, seen_ids)
+        problems = _flight_problems(row, values)
         arrival = _parse_time(values, "arrival_time", problems)
         departure = _parse_time(values, "departure_time", problems)
         problems += _time_problems(values, arrival, departure)
+        if not problems:  # overlap can only be judged once the times are valid
+            problems = _overlap_problems(arrival, departure, visits.get(flight_id, []))
 
         if problems:
             issues.append(DataIssue(path.name, line, flight_id, "dropped", problems))
             continue
 
         size = values["aircraft_size"] or None
-        flights.append(Flight(flight_id, size, arrival, departure))
-        seen_ids[flight_id] = line
+        flight = Flight(flight_id, size, arrival, departure)
+        flights.append(flight)
+        visits.setdefault(flight_id, []).append((line, flight))
 
         notes = list(fixes)
         if size is None:
@@ -124,19 +127,30 @@ def _stand_problems(row: dict, values: dict, seen_ids: dict) -> list[str]:
     return problems
 
 
-def _flight_problems(row: dict, values: dict, seen_ids: dict) -> list[str]:
+def _flight_problems(row: dict, values: dict) -> list[str]:
     """Checks on everything except the times."""
     problems = _shape_problems(row)
     flight_id, size = values["flight_id"], values["aircraft_size"]
 
     if not flight_id:
         problems.append("flight_id is missing")
-    elif flight_id in seen_ids:
-        problems.append(f"flight_id already used on line {seen_ids[flight_id]}")
     # An empty size is allowed; a size that does not exist is not.
     if size and size not in config.SIZE_RANK:
         problems.append(f"unknown aircraft_size {size!r}")
     return problems
+
+
+def _overlap_problems(
+    arrival: datetime, departure: datetime | None, earlier: list[tuple[int, Flight]]
+) -> list[str]:
+    """A flight may visit again, but cannot be on the ground twice at once."""
+    for line, other in earlier:
+        # An unknown departure counts as never leaving.
+        starts_before_other_ends = other.departure is None or arrival < other.departure
+        other_starts_before_end = departure is None or other.arrival < departure
+        if starts_before_other_ends and other_starts_before_end:
+            return [f"overlaps the visit with the same flight_id on line {line}"]
+    return []
 
 
 def _parse_time(values: dict, column: str, problems: list[str]) -> datetime | None:

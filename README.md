@@ -21,20 +21,33 @@ held in memory; there is no database.
 | line | Decisions |
 |---|---|
 | 1 | Used simple CSV for easy data change and testing|
-| 2 | Added extra POST funtion to choose adn reload what dataset is used for flights|
-| 3 | Kept flights that have missing departure or size, rrest are discarded, since flisght has to leave eventually and flight might have mis registerd size so allocated last and missing size is trated as L and missing departures are relegated to remote since it might stay longer than usual|
+| 2 | Added extra POST function to choose and reload what dataset is used for flights|
+| 3 | Kept flights that have missing departure or size, rest are discarded, since flight has to leave eventually and flight might have mis registered size so allocated last and missing size is treated as L and missing departures are relegated to remote since it might stay longer than usual|
 | 4 | used Claude to make the loader.py applying previous logic |  
 | 5 | Used dataclasses to make transfer of data of stands and flights easier |
-| 6 | Used FastAPI insted of flask becasue i have more experience in and is used more often |
-| 7 | also used Claude to build standard templte for config, api routes and models (standard names and what they mean in the dataset and defaults)|
-| 8 | While decidint the exact allocation algo, i realised some OS scheduling Algo's could be used so added a POST that allows to change the allocation type at runtime between FCFS, SJF, EDF.
+| 6 | Used FastAPI instead of flask because I have more experience in and is used more often |
+| 7 | also used Claude to build standard template for config, api routes and models (standard names and what they mean in the dataset and defaults)|
+| 8 | While deciding the exact allocation algo, I realised some OS scheduling Algos could be used so added a POST that allows to change the allocation type at runtime between FCFS, SJF, EDF.
 | 9 | needed another dataclass to store allocation data.
 | 10 | Used Claude to generate the allocation script and first flight, stand CSV.
-| 11 | The technical Documentation of this Readme(except this section) was also made with Claude but after testing implemented changes. 
-| 12 | issue in deciding which allocation is best, if multiple small flights could use the PLB it reduces the cost of a RemoteStand, but it mught cause starvation for the longer flights(in the real world aviation fuel is also expensive even though not mentioned here) |
-| 13 | Claude made the metrics script based on these decision,<br>PLB_rate: since the planner aims to reduce cost,<br>peak_demand: if max number of flights on the ground is low inefficiency comes from the algo,<br>stand_utilization: to show wrt time which stand type is used more,<br>assigned_rate: howmany flights were left unassigned |
+| 11 | The technical Documentation of this Readme (except this section) was also made with Claude but after testing implemented changes. 
+| 12 | issue in deciding which allocation is best, if multiple small flights could use the PLB it reduces the cost of a Remote Stand, but it might cause starvation for the longer flights (in the real world aviation fuel is also expensive even though not mentioned here) |
+| 13 | Claude made the metrics script based on these decisions,<br>PLB_rate: since the planner aims to reduce cost,<br>peak_demand: if max number of flights on the ground is low inefficiency comes from the algo,<br>stand_utilization: to show wrt time which stand type is used more,<br>assigned_rate: how many flights were left unassigned |
 | 14 | used Claude to Generate Data with even more issues |
-| 15 | Test cases were Generated and Suggested by Claude, on thse factors: missing data/broken data, broken rules, metrics verification using small dataset, unknown request breakdown. 
+| 15 | Test cases were Generated and Suggested by Claude, on these factors: missing data/broken data, broken rules, metrics verification using small dataset, unknown request breakdown. 
+| 16 | Realised a little late that an actuall flight can return aslong as the same flight id dosent overlap with another flight with the same id(the one in the CSV that is seen later is dropped)|
+
+# Asumptions
+|Line|assumptions|
+|---|---|
+| 1 | A flight with missing size isnt dropped but considerd L|
+| 2 | If no Departure is given flight stays till 12:00|
+| 3 | overlap of 15 b/w flights is not considerd (happens in real life)|
+| 4 | Flight is not rejected if departure is beyond 12:00 maybe |
+| 5 | for SFJ and EDF, it is assumeed the whole 6hr schedule is known before hand (and NON-preemptive)|
+| 6 | If a flight is not rejected even with missing data its priority is dropped|
+| 7 | only stand types given in the situation are used, also all are considerd active|
+
 
 
 ## Setup
@@ -114,7 +127,7 @@ All times are UTC, written like `2027-01-15T06:05:00Z`. The planning window is
 
 | Column | Values |
 |---|---|
-| `flight_id` | Unique name, such as `BQ891` |
+| `flight_id` | Name such as `BQ891`; may repeat for visits that do not overlap |
 | `aircraft_size` | `S`, `M` or `L`; may be empty if not yet known |
 | `arrival_time` | When the aircraft reaches the stand |
 | `departure_time` | When it leaves; may be empty if not yet known |
@@ -145,7 +158,8 @@ with several problems lists all of them.
 | Problem | Action |
 |---|---|
 | ID missing | Dropped |
-| ID already used by an accepted row | Dropped |
+| Same flight ID as an accepted visit, with overlapping times | Dropped |
+| Stand ID already used | Dropped |
 | Aircraft size unknown, such as `XL` | Dropped |
 | Stand size missing or unknown | Dropped |
 | Unknown stand type | Dropped |
@@ -171,7 +185,7 @@ dropped.
 |---|---|---|
 | 7 | (none) | Dropped: flight ID missing |
 | 10 | DL902 | Dropped: size `XL` does not exist |
-| 12 | AX798 | Dropped: ID already used on line 2 |
+| 12 | AX798 | Dropped: overlaps the same flight on line 2 |
 | 13 | LM517 | Fixed: size ` m ` changed to `M` |
 | 18 | CZ411 | Dropped: departure is not after arrival |
 | 21 | EV318 | Dropped: arrival time missing |

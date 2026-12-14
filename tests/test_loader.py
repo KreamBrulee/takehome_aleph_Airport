@@ -14,7 +14,7 @@ GOOD_ROW = f"OK1,S,{DAY}07:00:00Z,{DAY}08:00:00Z"
     "row, action, reason",
     [
         (f",S,{DAY}09:00:00Z,{DAY}10:00:00Z", "dropped", "flight_id is missing"),
-        (f"OK1,S,{DAY}09:00:00Z,{DAY}10:00:00Z", "dropped", "already used"),
+        (f"OK1,S,{DAY}07:30:00Z,{DAY}09:00:00Z", "dropped", "overlaps the visit"),
         (f"A1,XL,{DAY}09:00:00Z,{DAY}10:00:00Z", "dropped", "unknown aircraft_size"),
         (f"A1,S,,{DAY}10:00:00Z", "dropped", "arrival time is missing"),
         (f"A1,S,{DAY}09:00:00Z,{DAY}08:00:00Z", "dropped", "not after arrival"),
@@ -35,6 +35,15 @@ def test_problem_row_gets_an_action_and_a_reason(tmp_path, row, action, reason):
     assert [(issue.line, issue.action) for issue in issues] == [(3, action)]
     assert reason in "; ".join(issues[0].reasons)
     assert len(flights) == (1 if action == "dropped" else 2)
+
+
+def test_same_flight_may_visit_again_if_the_times_do_not_overlap(tmp_path):
+    path = tmp_path / "flights.csv"
+    path.write_text(f"{HEADER}\n{GOOD_ROW}\nOK1,S,{DAY}09:00:00Z,{DAY}10:00:00Z\n")
+
+    flights, issues = load_flights(path)
+
+    assert (len(flights), issues) == (2, [])
 
 
 def test_every_row_of_the_included_data_is_accounted_for():
