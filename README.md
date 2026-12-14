@@ -15,7 +15,7 @@ and (once built) assigns each flight to a stand.
 | Metrics | Not built |
 | Tests | Not written |
 
-# Decisions and work
+# Decisions and work (Use of AI)
 
 | line | Decisions |
 |---|---|
