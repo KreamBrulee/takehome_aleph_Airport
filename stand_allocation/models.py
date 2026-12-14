@@ -33,3 +33,10 @@ class DataIssue:
     record_id: str  # flight_id or stand_id, empty if the row has none
     action: str  # "dropped", "fixed" or "kept"
     reasons: list[str]
+
+
+@dataclass(frozen=True)
+class Allocation:
+    flight: Flight
+    stand_id: str | None  # None means unassigned
+    reason: str | None  # why it is unassigned; None when it has a stand

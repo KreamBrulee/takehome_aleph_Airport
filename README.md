@@ -1,7 +1,8 @@
 # Airport stand allocation
 
 Reads a list of airport stands and a list of aircraft visits, checks the data,
-and (once built) assigns each flight to a stand.
+and assigns each flight to a stand. Results are served by a small HTTP API and
+held in memory; there is no database.
 
 ## Current status
 
@@ -10,8 +11,8 @@ and (once built) assigns each flight to a stand.
 | Input data (test set) | Done |
 | Settings | Done |
 | Loading and data checks | Done |
-| API | Routes defined, all return `501 Not built yet` |
-| Stand allocation | Not built |
+| Stand allocation | Done |
+| API | Done, except `/metrics` (returns `501 Not built yet`) |
 | Metrics | Not built |
 | Tests | Not written |
 
@@ -26,6 +27,11 @@ and (once built) assigns each flight to a stand.
 | 5 | Used dataclasses to make transfer of data of stands and flights easier |
 | 6 | Used FastAPI insted of flask becasue i have more experience in and is used more often |
 | 7 | also used Claude to build standard templte for config, api routes and models (standard names and what they mean in the dataset and defaults)|
+| 8 | While decidint the exact allocation algo, i realised some OS scheduling Algo's could be used so added a POST that allows to change the allocation type at runtime between FCFS, SJF, EDF.
+| 9 | needed another dataclass to store allocation data.
+| 10 | Used Claude to generate the allocation script and first flight, stand CSV.
+| 11 | The technical Documentation of this Readme(except this section) was also made with Claude but after testing implemented changes. 
+| 12 | issue in deciding which allocation is best, if multiple small flights could use the PLB it reduces the cost of a RemoteStand, but it mught cause starvation for the longer flights(in the real world aviation fuel is also expensive even though not mentioned here) 
 
 ## Setup
 
@@ -58,14 +64,24 @@ uvicorn stand_allocation.api:app --reload
 
 Interactive API docs are then at <http://127.0.0.1:8000/docs>.
 
+With the server running, in a second terminal:
+
+```bash
+curl http://127.0.0.1:8000/allocations
+curl -X POST http://127.0.0.1:8000/allocations/sjf
+curl -X POST http://127.0.0.1:8000/flights/data2
+```
+
 ## Project layout
 
 | Path | Contents |
 |---|---|
-| `data/stands.csv`, `data/flights.csv` | Input data |
-| `stand_allocation/config.py` | Settings: file paths, planning window, buffer, sizes, stand types |
-| `stand_allocation/models.py` | Record types: `Stand`, `Flight`, `DataIssue` |
+| `data/stands.csv`, `data/flights.csv` | Default input data |
+| `data/flights_data2.csv` | A second flight dataset, loaded by name `data2` |
+| `stand_allocation/config.py` | Settings: file paths, planning window, buffer, sizes, stand types, default ordering |
+| `stand_allocation/models.py` | Record types: `Stand`, `Flight`, `DataIssue`, `Allocation` |
 | `stand_allocation/loader.py` | Reads the CSV files and checks every row |
+| `stand_allocation/allocator.py` | Gives each flight a stand, or a reason it has none |
 | `stand_allocation/api.py` | HTTP API (FastAPI) |
 
 ## Input files
@@ -129,14 +145,62 @@ All 5 stands load. Of the 6 flights, 3 are accepted and 3 are dropped.
 | 6 | DL902 | Dropped: arrival time missing |
 | 7 | EV318 | Accepted, no issues |
 
+## How allocation works
+
+Flights are placed one at a time. Once placed, a flight is never moved.
+
+**Rules that are never broken**
+
+- The aircraft fits the stand.
+- A stand holds one aircraft at a time.
+- There are at least 15 minutes between one aircraft leaving a stand and the
+  next arriving (`BUFFER` in `config.py`).
+
+**Which flight goes first**
+
+1. Flights with complete details, in the chosen ordering.
+2. Flights with no size, in the chosen ordering.
+3. Flights with no departure time, by arrival.
+
+| Ordering | Places first |
+|---|---|
+| `fcfs` (default) | Earliest arrival |
+| `sjf` | Shortest stay |
+| `edf` | Earliest departure |
+
+**Which stand it gets**
+
+A PLB stand before a remote one, then the smallest stand that fits, so large
+stands stay free. A flight with no size or no departure time may only use a
+remote stand. A flight with no size is treated as `L`, and a flight with no
+departure time holds its stand from arrival onwards. If no stand is possible,
+the flight is unassigned and the reason is returned.
+
+**A case it handles badly**
+
+With one stand and three flights:
+
+| Flight | On the ground |
+|---|---|
+| A | 08:00 to 11:00 |
+| B | 08:10 to 09:00 |
+| C | 09:20 to 10:30 |
+
+`fcfs` gives the stand to A, leaving B and C unassigned. Parking B and then C
+would serve two flights instead of one. `sjf` and `edf` do that here, but no
+ordering guarantees the fewest unassigned flights in every case.
+
 ## API
 
-| Endpoint | Will return |
+| Endpoint | Returns |
 |---|---|
-| `GET /allocations` | Every flight with its stand, or why it has none |
-| `GET /stands/{stand_id}` | The flights on one stand, in time order |
-| `GET /metrics` | Figures computed from the allocation |
+| `GET /allocations` | The ordering in use, and every flight with its stand or the reason it has none |
+| `POST /allocations/{type_id}` | Switches the ordering to `fcfs`, `sjf` or `edf`, and returns assigned and unassigned counts |
+| `GET /stands/{stand_id}` | The stand and its flights, in arrival order |
 | `GET /data-issues` | Rows that were dropped, fixed or flagged |
-| `POST /flights/{dataset_id}` | Switches to `data/flights_<dataset_id>.csv` without restarting |
+| `POST /flights/{dataset_id}` | Loads `data/flights_<dataset_id>.csv` without restarting |
+| `GET /metrics` | Not built yet |
 
-None of these return data yet.
+An unknown stand or dataset returns `404`; an unknown ordering, a badly formed
+dataset name or a wrong file header returns `400`. Restarting the server goes
+back to `flights.csv` and `fcfs`.

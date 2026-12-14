@@ -20,3 +20,6 @@ BUFFER = timedelta(minutes=15)
 SIZE_RANK = {"S": 1, "M": 2, "L": 3}
 
 STAND_TYPES = ("PLB", "REMOTE")
+
+# Order in which flights are given stands: "fcfs", "sjf" or "edf".
+ORDERING = "fcfs"
