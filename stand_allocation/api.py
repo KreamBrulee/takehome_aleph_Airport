@@ -5,10 +5,9 @@ from fastapi import FastAPI, HTTPException
 from stand_allocation import config
 from stand_allocation.allocator import ORDERINGS, allocate
 from stand_allocation.loader import dataset_path, load_flights, load_stands
+from stand_allocation.metrics import compute_metrics
 
 app = FastAPI(title="Stand allocation")
-
-NOT_BUILT = HTTPException(status_code=501, detail="Not built yet")
 
 
 def read_data(flights_file: Path) -> dict:
@@ -55,7 +54,11 @@ def get_stand(stand_id: str):
 
 @app.get("/metrics")
 def get_metrics():
-    raise NOT_BUILT
+    return {
+        "ordering": ordering,
+        "window": {"start": config.WINDOW_START, "end": config.WINDOW_END},
+        **compute_metrics(current_allocations(), data["stands"]),
+    }
 
 
 @app.get("/data-issues")

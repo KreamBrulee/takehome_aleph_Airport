@@ -12,8 +12,8 @@ held in memory; there is no database.
 | Settings | Done |
 | Loading and data checks | Done |
 | Stand allocation | Done |
-| API | Done, except `/metrics` (returns `501 Not built yet`) |
-| Metrics | Not built |
+| API | Done |
+| Metrics | Done |
 | Tests | Not written |
 
 # Decisions and work (Use of AI)
@@ -31,7 +31,8 @@ held in memory; there is no database.
 | 9 | needed another dataclass to store allocation data.
 | 10 | Used Claude to generate the allocation script and first flight, stand CSV.
 | 11 | The technical Documentation of this Readme(except this section) was also made with Claude but after testing implemented changes. 
-| 12 | issue in deciding which allocation is best, if multiple small flights could use the PLB it reduces the cost of a RemoteStand, but it mught cause starvation for the longer flights(in the real world aviation fuel is also expensive even though not mentioned here) 
+| 12 | issue in deciding which allocation is best, if multiple small flights could use the PLB it reduces the cost of a RemoteStand, but it mught cause starvation for the longer flights(in the real world aviation fuel is also expensive even though not mentioned here) |
+| 13 | Claude made the metrics script based on these decision,<br>PLB_rate: since the planner aims to reduce cost,<br>peak_demand: if max number of flights on the ground is low inefficiency comes from the algo,<br>stand_utilization: to show wrt time which stand type is used more,<br>assigned_rate: howmany flights were left unassigned |
 
 ## Setup
 
@@ -82,6 +83,7 @@ curl -X POST http://127.0.0.1:8000/flights/data2
 | `stand_allocation/models.py` | Record types: `Stand`, `Flight`, `DataIssue`, `Allocation` |
 | `stand_allocation/loader.py` | Reads the CSV files and checks every row |
 | `stand_allocation/allocator.py` | Gives each flight a stand, or a reason it has none |
+| `stand_allocation/metrics.py` | Computes the figures returned by `/metrics` |
 | `stand_allocation/api.py` | HTTP API (FastAPI) |
 
 ## Input files
@@ -199,8 +201,32 @@ ordering guarantees the fewest unassigned flights in every case.
 | `GET /stands/{stand_id}` | The stand and its flights, in arrival order |
 | `GET /data-issues` | Rows that were dropped, fixed or flagged |
 | `POST /flights/{dataset_id}` | Loads `data/flights_<dataset_id>.csv` without restarting |
-| `GET /metrics` | Not built yet |
+| `GET /metrics` | The ordering, the planning window and the four metrics below |
 
 An unknown stand or dataset returns `404`; an unknown ordering, a badly formed
 dataset name or a wrong file header returns `400`. Restarting the server goes
 back to `flights.csv` and `fcfs`.
+
+## Metrics
+
+All four cover the accepted flights, which are those arriving from 06:00 up to,
+but not including, 12:00 UTC. Dropped rows are not counted; see
+`/data-issues`. The figures follow the current dataset and ordering. Rates are
+fractions, so `0.333` means 33%.
+
+| Metric | What it measures | Why a planner cares |
+|---|---|---|
+| `assigned_rate` | Flights with a stand divided by all accepted flights, with the assigned and unassigned counts | Unassigned aircraft have nowhere to park and need action |
+| `PLB_rate` | Flights on a PLB stand divided by all accepted flights | Shows how many get a bridge. The rest need a bus or have no stand |
+| `stand_utilization` | Time occupied divided by time available from 06:00 to 12:00, for PLB and remote stands separately | Shows whether bridges stand empty while remote stands are busy |
+| `peak_demand` | The most aircraft on the ground at once, when that first happens, and the number of stands | Helps tell a real shortage of stands from a weakness in the method |
+
+**How they are counted**
+
+- `PLB_rate` counts flights; `stand_utilization` counts time.
+- Time after 12:00 is left out of `stand_utilization`. A flight with no
+  departure time counts as parked until 12:00.
+- The 15-minute gap between aircraft does not count as occupied.
+- `peak_demand` includes unassigned flights and ignores sizes, the gap and the
+  remote-only rule. A peak below the number of stands therefore does not prove
+  that every flight can be parked.
