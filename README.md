@@ -147,7 +147,7 @@ hand, and makes bridges scarce.
 **Flights:** `flights.csv` has 29 rows, of which 22 are accepted.
 
 - **Arrivals** run from 06:05 to 11:35, close enough together that up to six
-  aircraft are on the ground at once, one more than there are stands.
+  flights are due at once, one more than there are stands.
 - **Ground times** grow with size, as larger aircraft take longer to turn
   around: `S` 40 to 45 minutes, `M` 70 to 85, `L` 100 to 145.
 - **Sizes** of accepted flights: 8 `S`, 9 `M`, 4 `L` and 1 not given.
@@ -264,7 +264,7 @@ ordering guarantees the fewest unassigned flights in every case.
 | `GET /stands/{stand_id}` | The stand and its flights, in arrival order |
 | `GET /data-issues` | Rows that were dropped, fixed or flagged |
 | `POST /flights/{dataset_id}` | Loads `data/flights_<dataset_id>.csv` without restarting |
-| `GET /metrics` | The ordering, the planning window and the four metrics below |
+| `GET /metrics` | The ordering, the planning window and the five metrics below |
 
 An unknown stand or dataset returns `404`; an unknown ordering, a badly formed
 dataset name or a wrong file header returns `400`. Restarting the server goes
@@ -272,7 +272,7 @@ back to `flights.csv` and `fcfs`.
 
 ## Metrics
 
-All four cover the accepted flights, which are those arriving from 06:00 up to,
+All five cover the accepted flights, which are those arriving from 06:00 up to,
 but not including, 12:00 UTC. Dropped rows are not counted; see
 `/data-issues`. The figures follow the current dataset and ordering. Rates are
 fractions, so `0.333` means 33%.
@@ -282,7 +282,8 @@ fractions, so `0.333` means 33%.
 | `assigned_rate` | Flights with a stand divided by all accepted flights, with the assigned and unassigned counts | Unassigned aircraft have nowhere to park and need action |
 | `PLB_rate` | Flights on a PLB stand divided by all accepted flights | Shows how many get a bridge. The rest need a bus or have no stand |
 | `stand_utilization` | Time occupied divided by time available from 06:00 to 12:00, for PLB and remote stands separately | Shows whether bridges stand empty while remote stands are busy |
-| `peak_demand` | The most aircraft on the ground at once, when that first happens, and the number of stands | Helps tell a real shortage of stands from a weakness in the method |
+| `peak_demand` | The most aircraft on a stand at once, when that first happens, and the number of stands | Shows how close the stands came to being full |
+| `bus_passengers` | Passengers on flights parked on a remote stand, who must take a bus or shuttle, with the number of flights, the total for all parked flights and a breakdown by aircraft size | Bus trips cost money and annoy passengers; this is the cost bridges are meant to avoid |
 
 **How they are counted**
 
@@ -290,9 +291,16 @@ fractions, so `0.333` means 33%.
 - Time after 12:00 is left out of `stand_utilization`. A flight with no
   departure time counts as parked until 12:00.
 - The 15-minute gap between aircraft does not count as occupied.
-- `peak_demand` includes unassigned flights and ignores sizes, the gap and the
-  remote-only rule. A peak below the number of stands therefore does not prove
-  that every flight can be parked.
+- `bus_passengers` uses `PASSENGERS_PER_SIZE` in `config.py`. Each size stands
+  for a typical aircraft: `S` is a Boeing 737 (160 passengers), `M` a Boeing 747
+  (410) and `L` an Airbus A380 (520). These are rough typical loads, not real
+  data. A flight with no size counts as `L`, in the total and in the `L` line of
+  the breakdown `by_size`. Unassigned flights are not counted, since they are
+  not on the ground.
+- `peak_demand` counts only flights that have a stand (an unassigned flight is
+  not on the ground), so it can never go above the number of stands. It ignores
+  the gap between aircraft. A peak equal to the number of stands means every
+  stand was in use at once.
 
 ## Tests
 
@@ -303,7 +311,7 @@ lost, and the figures are right.
 |---|---|---|
 | `test_loader.py` | Each kind of problem row is dropped, fixed or kept with a reason, and every row of `flights.csv` is accounted for | Planners must be able to see what happened to each row |
 | `test_allocator.py` | The 15-minute gap, stand sizes, no overlaps under all three orderings, incomplete flights going last and to remote stands, and the example above | These rules must never be broken |
-| `test_metrics.py` | All four metrics against a case worked out by hand | Planners act on these figures |
+| `test_metrics.py` | All five metrics against a case worked out by hand | Planners act on these figures |
 | `test_api.py` | Unknown stands, datasets and orderings are refused with `404` or `400` | A bad request should get a clear error |
 
 Most tests make their own few rows. Two read `data/flights.csv`: the row count

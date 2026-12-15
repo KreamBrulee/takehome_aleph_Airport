@@ -1,0 +1,35 @@
+* { box-sizing: border-box; }
+body { margin: 0; font-family: "Skyscanner Relative", Arial, sans-serif; background: #f1f2f8; color: #161616; }
+
+.top { background: #05203c; color: #fff; padding: 16px 32px; display: flex; align-items: baseline; gap: 16px; }
+.logo { font-size: 22px; font-weight: 700; }
+.sub { opacity: .7; font-size: 14px; }
+
+.hero { background: #0062e3; color: #fff; padding: 32px 32px 56px; }
+.hero h1 { margin: 0 0 20px; font-size: 32px; }
+.card { background: #fff; color: #161616; border-radius: 12px; padding: 16px; display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; max-width: 900px; }
+.card label { display: flex; flex-direction: column; font-size: 12px; font-weight: 700; flex: 1; min-width: 160px; }
+.card select, .card input { margin-top: 4px; padding: 12px; border: 1px solid #c1c7cf; border-radius: 8px; font-size: 16px; }
+.card button { background: #0062e3; color: #fff; border: 0; border-radius: 24px; padding: 14px 32px; font-size: 16px; font-weight: 700; cursor: pointer; }
+.card button:hover { background: #004cb0; }
+#message { margin: 12px 0 0; min-height: 20px; }
+
+main { max-width: 900px; margin: -28px auto 40px; padding: 0 16px; }
+.metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; margin-bottom: 20px; }
+.metric { background: #fff; border-radius: 12px; padding: 14px 16px; box-shadow: 0 1px 3px rgba(0,0,0,.15); }
+.metric b { display: block; font-size: 24px; margin-top: 4px; }
+.metric small { color: #626971; }
+
+.tabs { margin-bottom: 12px; }
+.tab { background: none; border: 0; padding: 10px 16px; font-size: 16px; cursor: pointer; border-bottom: 3px solid transparent; }
+.tab.active { border-bottom-color: #0062e3; color: #0062e3; font-weight: 700; }
+
+.row { background: #fff; border-radius: 12px; padding: 16px 20px; margin-bottom: 10px; display: flex; align-items: center; gap: 20px; box-shadow: 0 1px 3px rgba(0,0,0,.15); }
+.row .id { font-weight: 700; font-size: 18px; width: 80px; }
+.row .times { flex: 1; }
+.row .times small { color: #626971; display: block; }
+.chip { border-radius: 16px; padding: 6px 14px; font-weight: 700; font-size: 14px; background: #e6f0ff; color: #0062e3; }
+.chip.remote { background: #fff3d6; color: #8a5a00; }
+.chip.none { background: #fde8e8; color: #c00; }
+.issue { border-left: 4px solid #c00; }
+.issue.fixed { border-left-color: #f5a800; }

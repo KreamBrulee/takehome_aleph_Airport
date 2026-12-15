@@ -1,6 +1,7 @@
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException
+from fastapi.staticfiles import StaticFiles
 
 from stand_allocation import config
 from stand_allocation.allocator import ORDERINGS, allocate
@@ -76,3 +77,7 @@ def post_flights(dataset_id: str):
     except ValueError as error:  # bad name or wrong header
         raise HTTPException(400, str(error))
     return {"flights": len(data["flights"]), "issues": len(data["issues"])}
+
+
+# Simple front end, opened at /ui. Mounted last so it never hides an API route.
+app.mount("/ui", StaticFiles(directory=Path(__file__).parent.parent / "frontend", html=True), name="ui")

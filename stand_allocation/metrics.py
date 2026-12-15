@@ -16,6 +16,7 @@ def compute_metrics(results: list[Allocation], stands: list[Stand]) -> dict:
         "PLB_rate": plb_rate(results, stands),
         "stand_utilization": stand_utilization(results, stands),
         "peak_demand": peak_demand(results, stands),
+        "bus_passengers": bus_passengers(results, stands),
     }
 
 
@@ -51,8 +52,8 @@ def stand_utilization(results: list[Allocation], stands: list[Stand]) -> dict:
 
 
 def peak_demand(results: list[Allocation], stands: list[Stand]) -> dict:
-    """Most aircraft on the ground at once, with or without a stand."""
-    flights = [result.flight for result in results]
+    """Most aircraft on a stand at once. A flight without a stand is not on the ground."""
+    flights = [result.flight for result in results if result.stand_id is not None]
     peak, peak_time = 0, None
     # The count only goes up when an aircraft arrives, so checking arrivals is enough.
     for time in sorted(flight.arrival for flight in flights):
@@ -63,6 +64,29 @@ def peak_demand(results: list[Allocation], stands: list[Stand]) -> dict:
         if on_ground > peak:
             peak, peak_time = on_ground, time
     return {"aircraft": peak, "first_reached_at": peak_time, "stands": len(stands)}
+
+
+def bus_passengers(results: list[Allocation], stands: list[Stand]) -> dict:
+    """Passengers who need a bus because their flight is on a remote stand.
+
+    Unassigned flights are not counted: they are not on the ground, so nobody boards.
+    """
+    remote_ids = {s.stand_id for s in stands if s.stand_type == "REMOTE"}
+    on_remote = [r.flight for r in results if r.stand_id in remote_ids]
+    by_bus = sum(config.PASSENGERS_PER_SIZE[f.fit_size] for f in on_remote)
+    everyone = sum(
+        config.PASSENGERS_PER_SIZE[r.flight.fit_size] for r in results if r.stand_id is not None
+    )
+    by_size = {}
+    for size, per_flight in config.PASSENGERS_PER_SIZE.items():
+        count = sum(f.fit_size == size for f in on_remote)
+        by_size[size] = {"flights": count, "passengers": count * per_flight}
+    return {
+        "passengers": by_bus,
+        "flights": len(on_remote),
+        "of_parked_passengers": everyone,
+        "by_size": by_size,  # a flight with no size is counted under L
+    }
 
 
 def _time_in_window(result: Allocation) -> timedelta:

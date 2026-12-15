@@ -21,5 +21,10 @@ SIZE_RANK = {"S": 1, "M": 2, "L": 3}
 
 STAND_TYPES = ("PLB", "REMOTE")
 
+# Typical aircraft for each size, and the passengers it carries on a typical flight:
+# S is a Boeing 737 (about 160), M a Boeing 747 (about 410), L an Airbus A380 (about 520).
+# These are rough, typical figures, not real data. A flight with no size counts as L.
+PASSENGERS_PER_SIZE = {"S": 160, "M": 410, "L": 520}
+
 # Order in which flights are given stands: "fcfs", "sjf" or "edf".
 ORDERING = "fcfs"

@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Stand allocation</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="top"><span class="logo">Stand allocation</span><span class="sub">Airport stands, 06:00-12:00 UTC</span></header>
+
+  <section class="hero">
+    <h1>Find where every flight parks</h1>
+    <form class="card" id="search">
+      <label>Ordering
+        <select id="ordering">
+          <option value="fcfs">FCFS (first come)</option>
+          <option value="sjf">SJF (shortest stay)</option>
+          <option value="edf">EDF (earliest departure)</option>
+        </select>
+      </label>
+      <label>Flight file
+        <input id="dataset" placeholder="e.g. sample">
+      </label>
+      <label>Stand
+        <select id="stand"><option value="">All stands</option></select>
+      </label>
+      <button type="submit">Search</button>
+    </form>
+    <p id="message"></p>
+  </section>
+
+  <main>
+    <div class="metrics" id="metrics"></div>
+    <div class="tabs">
+      <button class="tab active" data-tab="flights">Flights</button>
+      <button class="tab" data-tab="issues">Data issues</button>
+    </div>
+    <div id="flights"></div>
+    <div id="issues" hidden></div>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>
